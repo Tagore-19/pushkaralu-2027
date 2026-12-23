@@ -1,0 +1,396 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailKey(email) {
+      return email is string && email.size() >= 5 && email.size() <= 150 && email.matches('^[^/\\s@]+@[^/\\s@]+\\.[^/\\s@]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.size() == 10 && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'saitagore348@gmail.com';
+    }
+
+    function isAuthority() {
+      return isSuperAdmin() || (
+        isVerifiedUser()
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/authority_invites/$(request.auth.token.email))
+        && get(/databases/$(database)/documents/authority_invites/$(request.auth.token.email)).data.active == true
+      );
+    }
+
+    function isValidUserAccountProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'portalPreference', 'preferredLanguage', 'createdAt', 'lastLoginAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'portalPreference', 'preferredLanguage', 'homeCity', 'phone', 'createdAt', 'lastLoginAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string && data.email == request.auth.token.email && data.email.size() >= 5 && data.email.size() <= 150
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (data.portalPreference == 'customer' || data.portalPreference == 'developer')
+        && (data.preferredLanguage == 'en' || data.preferredLanguage == 'te' || data.preferredLanguage == 'hi' || data.preferredLanguage == 'mr')
+        && (!data.keys().hasAny(['homeCity']) || (data.homeCity is string && data.homeCity.size() <= 100))
+        && (!data.keys().hasAny(['phone']) || (data.phone is string && data.phone.size() <= 30))
+        && data.createdAt is timestamp
+        && data.lastLoginAt is timestamp;
+    }
+
+    function isValidAuthorityOfficer(data, emailId) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'agency', 'active', 'addedBy'])
+        && data.keys().hasOnly(['email', 'displayName', 'role', 'agency', 'assignedGhat', 'active', 'addedBy', 'updatedAt'])
+        && data.email is string && data.email == emailId && data.email.size() <= 150
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (data.role == 'super_admin' || data.role == 'commander' || data.role == 'gate_volunteer' || data.role == 'medical_officer')
+        && (data.agency == 'police_sdrf' || data.agency == 'health_medical' || data.agency == 'municipal_corporation' || data.agency == 'transport_apsrtc' || data.agency == 'endowments_temple')
+        && data.active is bool
+        && data.addedBy is string && data.addedBy.size() <= 150
+        && (!data.keys().hasAny(['assignedGhat']) || (data.assignedGhat is string && data.assignedGhat.size() <= 100))
+        && (!data.keys().hasAny(['updatedAt']) || (data.updatedAt is string && data.updatedAt.size() <= 50));
+    }
+
+    function isValidPass(data, passId) {
+      return data.keys().hasAll(['passId', 'userId', 'pilgrimName', 'partySize', 'date', 'timeSlot', 'ghatId', 'verificationCode', 'status'])
+        && data.keys().hasOnly([
+          'passId', 'userId', 'pilgrimName', 'pilgrimPhone', 'partySize', 'date',
+          'timeSlot', 'ghatId', 'ghatName', 'verificationCode', 'status',
+          'specialAssistance', 'preferredLanguage', 'familyMeetingPoint',
+          'scannedAt', 'scannedBy', 'createdAt'
+        ])
+        && data.passId is string && data.passId == passId && data.passId.size() <= 64 && data.passId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.pilgrimName is string && data.pilgrimName.size() >= 1 && data.pilgrimName.size() <= 100
+        && (!data.keys().hasAny(['pilgrimPhone']) || (data.pilgrimPhone is string && data.pilgrimPhone.size() <= 20))
+        && data.partySize is number && data.partySize >= 1 && data.partySize <= 25
+        && data.date is string && data.date.size() <= 50
+        && data.timeSlot is string && data.timeSlot.size() <= 50
+        && data.ghatId is string && data.ghatId.size() <= 50
+        && (!data.keys().hasAny(['ghatName']) || (data.ghatName is string && data.ghatName.size() <= 100))
+        && data.verificationCode is string && data.verificationCode.size() <= 24 && data.verificationCode.matches('^[a-zA-Z0-9_\\-]+$')
+        && (data.status == 'active' || data.status == 'scanned_entered' || data.status == 'cancelled')
+        && (!data.keys().hasAny(['specialAssistance']) || data.specialAssistance is bool)
+        && (!data.keys().hasAny(['preferredLanguage']) || (data.preferredLanguage == 'en' || data.preferredLanguage == 'te' || data.preferredLanguage == 'hi' || data.preferredLanguage == 'mr'))
+        && (!data.keys().hasAny(['familyMeetingPoint']) || (data.familyMeetingPoint is string && data.familyMeetingPoint.size() <= 120))
+        && (!data.keys().hasAny(['scannedAt']) || (data.scannedAt is string && data.scannedAt.size() <= 50))
+        && (!data.keys().hasAny(['scannedBy']) || (data.scannedBy is string && data.scannedBy.size() <= 100))
+        && (!data.keys().hasAny(['createdAt']) || (data.createdAt is string && data.createdAt.size() <= 50));
+    }
+
+    function isValidScan(data, scanId) {
+      return data.keys().hasAll(['scanId', 'passId', 'verificationCode', 'volunteerUid', 'result', 'timestamp'])
+        && data.keys().hasOnly(['scanId', 'passId', 'verificationCode', 'volunteerUid', 'volunteerName', 'gateStation', 'result', 'timestamp'])
+        && data.scanId is string && data.scanId == scanId && data.scanId.size() <= 64
+        && data.passId is string && data.passId.size() <= 64
+        && data.verificationCode is string && data.verificationCode.size() <= 24
+        && data.volunteerUid is string && data.volunteerUid == request.auth.uid && data.volunteerUid.size() <= 128
+        && (!data.keys().hasAny(['volunteerName']) || (data.volunteerName is string && data.volunteerName.size() <= 100))
+        && (!data.keys().hasAny(['gateStation']) || (data.gateStation is string && data.gateStation.size() <= 50))
+        && (data.result == 'VALID_ENTRY' || data.result == 'ALREADY_USED' || data.result == 'WRONG_GHAT' || data.result == 'INVALID_CODE')
+        && data.timestamp is string && data.timestamp.size() <= 50;
+    }
+
+    function isValidIncident(data, incidentId) {
+      return data.keys().hasAll(['id', 'reporterUid', 'ghatId', 'ghatName', 'type', 'priority', 'status', 'timestamp'])
+        && data.keys().hasOnly([
+          'id', 'reporterUid', 'ghatId', 'ghatName', 'type', 'priority',
+          'callerName', 'callerPhone', 'locationDesc', 'details', 'status',
+          'assignedUnit', 'timestamp'
+        ])
+        && data.id is string && data.id == incidentId && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128
+        && data.ghatId is string && data.ghatId.size() <= 64
+        && data.ghatName is string && data.ghatName.size() <= 100
+        && (data.type == 'medical' || data.type == 'stampede_risk' || data.type == 'missing_child' || data.type == 'river_rescue' || data.type == 'route_block')
+        && (data.priority == 'critical' || data.priority == 'high' || data.priority == 'medium' || data.priority == 'low')
+        && (data.status == 'reported' || data.status == 'dispatched' || data.status == 'en_route' || data.status == 'on_scene' || data.status == 'resolved')
+        && data.timestamp is string && data.timestamp.size() <= 50
+        && (!data.keys().hasAny(['callerName']) || (data.callerName is string && data.callerName.size() <= 100))
+        && (!data.keys().hasAny(['callerPhone']) || (data.callerPhone is string && data.callerPhone.size() <= 30))
+        && (!data.keys().hasAny(['locationDesc']) || (data.locationDesc is string && data.locationDesc.size() <= 200))
+        && (!data.keys().hasAny(['details']) || (data.details is string && data.details.size() <= 1000))
+        && (!data.keys().hasAny(['assignedUnit']) || (data.assignedUnit is string && data.assignedUnit.size() <= 100));
+    }
+
+    function isValidLostFound(data, reportId) {
+      return data.keys().hasAll(['id', 'reporterUid', 'category', 'title', 'status', 'reportedAt', 'contactPhone'])
+        && data.keys().hasOnly([
+          'id', 'reporterUid', 'category', 'itemType', 'title', 'description',
+          'lastSeenGhat', 'contactName', 'contactPhone', 'status', 'photoDataUrl',
+          'reportedAt', 'updatedByVolunteer'
+        ])
+        && data.id is string && data.id == reportId && data.id.size() <= 64
+        && data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128
+        && (data.category == 'family_member' || data.category == 'missing_item')
+        && (!data.keys().hasAny(['itemType']) || (data.itemType is string && data.itemType.size() <= 50))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && (!data.keys().hasAny(['description']) || (data.description is string && data.description.size() <= 1000))
+        && (!data.keys().hasAny(['lastSeenGhat']) || (data.lastSeenGhat is string && data.lastSeenGhat.size() <= 100))
+        && (!data.keys().hasAny(['contactName']) || (data.contactName is string && data.contactName.size() <= 100))
+        && data.contactPhone is string && data.contactPhone.size() <= 30
+        && (data.status == 'searching' || data.status == 'sighted' || data.status == 'recovered' || data.status == 'reunited')
+        && (!data.keys().hasAny(['photoDataUrl']) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 500000))
+        && data.reportedAt is string && data.reportedAt.size() <= 50
+        && (!data.keys().hasAny(['updatedByVolunteer']) || (data.updatedByVolunteer is string && data.updatedByVolunteer.size() <= 100));
+    }
+
+    function isValidRitualSyncDoc(data, dateKey, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'dateKey',
+          'pilgrimName',
+          'ghatName',
+          'completedCount',
+          'journalCount',
+          'streakDays',
+          'circumambulationsDone',
+          'meditationMinutesDone',
+          'completedRitualIds',
+          'journalEntries',
+          'payloadHash',
+          'clientUpdatedAt',
+          'createdAt',
+          'syncedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'dateKey',
+          'pilgrimName',
+          'ghatName',
+          'completedCount',
+          'journalCount',
+          'streakDays',
+          'circumambulationsDone',
+          'meditationMinutesDone',
+          'completedRitualIds',
+          'journalEntries',
+          'payloadHash',
+          'clientUpdatedAt',
+          'createdAt',
+          'syncedAt'
+        ])
+        && data.userId is string && data.userId.size() <= 128 && data.userId == userId
+        && isValidDateKey(data.dateKey) && data.dateKey == dateKey
+        && data.pilgrimName is string && data.pilgrimName.size() <= 120
+        && data.ghatName is string && data.ghatName.size() <= 120
+        && data.completedCount is number && data.completedCount >= 0 && data.completedCount <= 200
+        && data.journalCount is number && data.journalCount >= 0 && data.journalCount <= 200
+        && data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 3650
+        && data.circumambulationsDone is number && data.circumambulationsDone >= 0 && data.circumambulationsDone <= 9999
+        && data.meditationMinutesDone is number && data.meditationMinutesDone >= 0 && data.meditationMinutesDone <= 9999
+        && data.completedRitualIds is list && data.completedRitualIds.size() <= 50
+        && (data.completedRitualIds.size() == 0 || data.completedRitualIds[0] is string)
+        && data.journalEntries is map && data.journalEntries.size() <= 30
+        && data.payloadHash is string && data.payloadHash.size() <= 64
+        && data.clientUpdatedAt is string && data.clientUpdatedAt.size() <= 50
+        && data.createdAt is timestamp
+        && data.syncedAt is timestamp;
+    }
+
+    function isValidGhatTelemetry(data, ghatId) {
+      return data.keys().hasAll(['ghatId', 'gateState', 'bathingSuspended', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ghatId', 'gateState', 'bathingSuspended', 'riverFlowCumecs',
+          'sdrfBoatsDeployed', 'volunteersOnDuty', 'amenitiesStatus', 'updatedBy', 'updatedAt'
+        ])
+        && data.ghatId is string && data.ghatId == ghatId && data.ghatId.size() <= 64 && data.ghatId.matches('^[a-zA-Z0-9_\\-]+$')
+        && (data.gateState == 'open' || data.gateState == 'pulsed_entry' || data.gateState == 'closed_full' || data.gateState == 'vip_hold')
+        && data.bathingSuspended is bool
+        && (!data.keys().hasAny(['riverFlowCumecs']) || (data.riverFlowCumecs is number && data.riverFlowCumecs >= 0 && data.riverFlowCumecs <= 500000))
+        && (!data.keys().hasAny(['sdrfBoatsDeployed']) || (data.sdrfBoatsDeployed is number && data.sdrfBoatsDeployed >= 0 && data.sdrfBoatsDeployed <= 100))
+        && (!data.keys().hasAny(['volunteersOnDuty']) || (data.volunteersOnDuty is number && data.volunteersOnDuty >= 0 && data.volunteersOnDuty <= 2000))
+        && (!data.keys().hasAny(['amenitiesStatus']) || (
+          data.amenitiesStatus is map
+          && data.amenitiesStatus.keys().hasOnly(['ladiesChanging', 'toilets', 'drinkingWaterOrs', 'annadanamFood', 'wheelchairsAvailable'])
+          && (!data.amenitiesStatus.keys().hasAny(['ladiesChanging']) || (data.amenitiesStatus.ladiesChanging == 'available' || data.amenitiesStatus.ladiesChanging == 'busy' || data.amenitiesStatus.ladiesChanging == 'full'))
+          && (!data.amenitiesStatus.keys().hasAny(['toilets']) || (data.amenitiesStatus.toilets == 'clean' || data.amenitiesStatus.toilets == 'busy' || data.amenitiesStatus.toilets == 'maintenance'))
+          && (!data.amenitiesStatus.keys().hasAny(['drinkingWaterOrs']) || (data.amenitiesStatus.drinkingWaterOrs == 'available' || data.amenitiesStatus.drinkingWaterOrs == 'low'))
+          && (!data.amenitiesStatus.keys().hasAny(['annadanamFood']) || (data.amenitiesStatus.annadanamFood == 'serving' || data.amenitiesStatus.annadanamFood == 'closed'))
+          && (!data.amenitiesStatus.keys().hasAny(['wheelchairsAvailable']) || (data.amenitiesStatus.wheelchairsAvailable is number && data.amenitiesStatus.wheelchairsAvailable >= 0 && data.amenitiesStatus.wheelchairsAvailable <= 200))
+        ))
+        && data.updatedBy is string && data.updatedBy.size() <= 150
+        && data.updatedAt is string && data.updatedAt.size() <= 50;
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Private per-user Customer & Developer account profile (PII restricted to owner or super_admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isVerifiedOwner(userId) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserAccountProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().lastLoginAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserAccountProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().lastLoginAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'portalPreference',
+          'preferredLanguage',
+          'homeCity',
+          'phone',
+          'lastLoginAt'
+        ]);
+      allow delete: if isValidId(userId) && (isVerifiedOwner(userId) || isSuperAdmin());
+    }
+
+    // Authority Command Roster (managed by Chief Authority Admin)
+    match /authority_invites/{email} {
+      allow get: if isValidEmailKey(email) && (isSuperAdmin() || (isVerifiedUser() && request.auth.token.email == email));
+      allow list: if isAuthority();
+      allow create, update: if isValidEmailKey(email) && isSuperAdmin() && isValidAuthorityOfficer(incoming(), email);
+      allow delete: if isValidEmailKey(email) && isSuperAdmin();
+    }
+
+    // Holy Dip Passes collection (Owner + Authorized Gate Volunteers / Command)
+    match /passes/{passId} {
+      allow get: if isValidId(passId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAuthority());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || isAuthority());
+      allow create: if isValidId(passId)
+        && isVerifiedUser()
+        && isValidPass(incoming(), passId)
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'active';
+      allow update: if isValidId(passId)
+        && isValidPass(incoming(), passId)
+        && incoming().userId == existing().userId
+        && incoming().passId == existing().passId
+        && (
+          isSuperAdmin()
+          || (existing().status == 'active' && (
+              (isAuthority() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'scannedAt', 'scannedBy']))
+              || (isVerifiedUser()
+                  && existing().userId == request.auth.uid
+                  && incoming().status == 'cancelled'
+                  && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+            ))
+        );
+      allow delete: if isValidId(passId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAuthority());
+    }
+
+    // Volunteer verification scan logs (Authority only)
+    match /scans/{scanId} {
+      allow get: if isValidId(scanId) && isAuthority();
+      allow list: if isAuthority();
+      allow create: if isValidId(scanId) && isAuthority() && isValidScan(incoming(), scanId);
+      allow update, delete: if false;
+    }
+
+    // Emergency SOS & Command Dispatch Incidents (Reporter Owner + Authority Command)
+    match /incidents/{incidentId} {
+      allow get: if isValidId(incidentId) && isVerifiedUser() && (existing().reporterUid == request.auth.uid || isAuthority());
+      allow list: if isVerifiedUser() && (resource.data.reporterUid == request.auth.uid || isAuthority());
+      allow create: if isValidId(incidentId)
+        && isVerifiedUser()
+        && isValidIncident(incoming(), incidentId)
+        && incoming().reporterUid == request.auth.uid
+        && incoming().status == 'reported';
+      allow update: if isValidId(incidentId)
+        && isAuthority()
+        && isValidIncident(incoming(), incidentId)
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().id == existing().id
+        && (existing().status != 'resolved' || isSuperAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedUnit']);
+      allow delete: if isValidId(incidentId) && isSuperAdmin();
+    }
+
+    // Real-time Lost & Found Reports (Owner + Authority Command)
+    match /lost_and_found/{reportId} {
+      allow get: if isValidId(reportId) && isVerifiedUser() && (existing().reporterUid == request.auth.uid || isAuthority());
+      allow list: if isVerifiedUser() && (resource.data.reporterUid == request.auth.uid || isAuthority());
+      allow create: if isValidId(reportId)
+        && isVerifiedUser()
+        && isValidLostFound(incoming(), reportId)
+        && incoming().reporterUid == request.auth.uid
+        && incoming().status == 'searching';
+      allow update: if isValidId(reportId)
+        && isValidLostFound(incoming(), reportId)
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().id == existing().id
+        && (existing().status != 'reunited' || isSuperAdmin())
+        && (
+          (isAuthority() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedByVolunteer']))
+          || (isVerifiedUser() && existing().reporterUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'description']))
+        );
+      allow delete: if isValidId(reportId) && (isAuthority() || (isVerifiedUser() && existing().reporterUid == request.auth.uid));
+    }
+
+    // Private per-user Ritual Logs & Journal Entries Cloud Archive
+    match /users/{userId}/ritual_logs/{dateKey} {
+      allow get: if isValidId(userId) && isValidDateKey(dateKey) && isVerifiedOwner(userId);
+      allow list: if isValidId(userId) && isVerifiedOwner(userId) && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isValidDateKey(dateKey)
+        && isVerifiedOwner(userId)
+        && isValidRitualSyncDoc(incoming(), dateKey, userId)
+        && incoming().createdAt == request.time
+        && incoming().syncedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidDateKey(dateKey)
+        && isVerifiedOwner(userId)
+        && isValidRitualSyncDoc(incoming(), dateKey, userId)
+        && incoming().userId == existing().userId
+        && incoming().dateKey == existing().dateKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().syncedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'pilgrimName',
+          'ghatName',
+          'completedCount',
+          'journalCount',
+          'streakDays',
+          'circumambulationsDone',
+          'meditationMinutesDone',
+          'completedRitualIds',
+          'journalEntries',
+          'payloadHash',
+          'clientUpdatedAt',
+          'syncedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidDateKey(dateKey) && isVerifiedOwner(userId);
+    }
+
+    // Authority-controlled live Ghat gate & river safety telemetry (Public read, Authority write)
+    match /ghat_telemetry/{ghatId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(ghatId) && isAuthority() && isValidGhatTelemetry(incoming(), ghatId);
+      allow delete: if isValidId(ghatId) && isSuperAdmin();
+    }
+  }
+}

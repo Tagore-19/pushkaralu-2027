@@ -1,0 +1,6 @@
+{
+  "name": "Pushkar Sahayak",
+  "description": "Crowd-safety and pilgrimage management platform for Godavari Pushkaralu 2027 and Maha Kumbh with real-time Ghat density, safe routing, emergency SOS, and command dashboard.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

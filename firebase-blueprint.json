@@ -1,0 +1,538 @@
+{
+  "entities": {
+    "AuthorityOfficer": {
+      "title": "AuthorityOfficer",
+      "description": "Authorized government official, police/SDRF commander, or ghat gate volunteer granted access to the Authority Command Center",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "Verified Google account email address of the authorized officer",
+          "maxLength": 150
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Officer name or callsign",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "commander", "gate_volunteer", "medical_officer"],
+          "description": "Authority access role tier"
+        },
+        "agency": {
+          "type": "string",
+          "enum": ["police_sdrf", "health_medical", "municipal_corporation", "transport_apsrtc", "endowments_temple"],
+          "description": "Assigned department agency"
+        },
+        "assignedGhat": {
+          "type": "string",
+          "description": "Primary assigned ghat or sector",
+          "maxLength": 100
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether officer credentials are active"
+        },
+        "addedBy": {
+          "type": "string",
+          "description": "Admin email or UID who provisioned this officer",
+          "maxLength": 150
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last status change",
+          "maxLength": 50
+        }
+      },
+      "required": ["email", "displayName", "role", "agency", "active", "addedBy"]
+    },
+    "UserAccountProfile": {
+      "title": "UserAccountProfile",
+      "description": "Authenticated Customer (Pilgrim) or Developer/Authority account profile stored privately per UID",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified account email address",
+          "maxLength": 150
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Account display name",
+          "maxLength": 100
+        },
+        "portalPreference": {
+          "type": "string",
+          "enum": ["customer", "developer"],
+          "description": "User UI portal preference (non-privileged UI preference; authority privileges come strictly from authority_invites)"
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "te", "hi", "mr"],
+          "description": "Preferred UI language"
+        },
+        "homeCity": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Server timestamp when account profile was created"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "description": "Server timestamp of latest authenticated session"
+        }
+      },
+      "required": ["uid", "email", "displayName", "portalPreference", "preferredLanguage", "createdAt", "lastLoginAt"]
+    },
+    "HolyDipPass": {
+      "title": "HolyDipPass",
+      "description": "Pilgrim booked Holy Dip time slot pass with unique QR payload and volunteer verification code",
+      "type": "object",
+      "properties": {
+        "passId": {
+          "type": "string",
+          "description": "Unique pass identifier",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 64
+        },
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user UID who owns the pass",
+          "maxLength": 128
+        },
+        "pilgrimName": {
+          "type": "string",
+          "description": "Primary pilgrim name",
+          "maxLength": 100
+        },
+        "pilgrimPhone": {
+          "type": "string",
+          "description": "Contact phone number",
+          "maxLength": 20
+        },
+        "partySize": {
+          "type": "number",
+          "description": "Number of devotees in party"
+        },
+        "date": {
+          "type": "string",
+          "description": "Scheduled holy dip date",
+          "maxLength": 50
+        },
+        "timeSlot": {
+          "type": "string",
+          "description": "Auspicious bathing window",
+          "maxLength": 50
+        },
+        "ghatId": {
+          "type": "string",
+          "description": "Target bathing ghat ID",
+          "maxLength": 50
+        },
+        "ghatName": {
+          "type": "string",
+          "description": "Target bathing ghat name",
+          "maxLength": 100
+        },
+        "verificationCode": {
+          "type": "string",
+          "description": "Unique verification code for volunteer scan and verbal check",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 24
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "scanned_entered", "cancelled"],
+          "description": "Current status of the pass"
+        },
+        "specialAssistance": {
+          "type": "boolean",
+          "description": "Elder or wheelchair assistance flag"
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "te", "hi", "mr"],
+          "description": "Pilgrim preferred spoken language for gate volunteer communication"
+        },
+        "familyMeetingPoint": {
+          "type": "string",
+          "description": "Agreed landmark or pillar for family reunification if separated",
+          "maxLength": 120
+        },
+        "scannedAt": {
+          "type": "string",
+          "description": "Timestamp when volunteer scanned the pass at the ghat gate",
+          "maxLength": 50
+        },
+        "scannedBy": {
+          "type": "string",
+          "description": "Volunteer identifier or gate station name",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp",
+          "maxLength": 50
+        }
+      },
+      "required": ["passId", "userId", "pilgrimName", "partySize", "date", "timeSlot", "ghatId", "verificationCode", "status"]
+    },
+    "VolunteerScan": {
+      "title": "VolunteerScan",
+      "description": "Verification audit log recorded by authorized volunteers at ghat entry points",
+      "type": "object",
+      "properties": {
+        "scanId": {
+          "type": "string",
+          "description": "Unique scan event ID",
+          "maxLength": 64
+        },
+        "passId": {
+          "type": "string",
+          "description": "Associated pass ID",
+          "maxLength": 64
+        },
+        "verificationCode": {
+          "type": "string",
+          "description": "Verified pass code",
+          "maxLength": 24
+        },
+        "volunteerUid": {
+          "type": "string",
+          "description": "Authenticated officer UID",
+          "maxLength": 128
+        },
+        "volunteerName": {
+          "type": "string",
+          "description": "Name or badge of the volunteer",
+          "maxLength": 100
+        },
+        "gateStation": {
+          "type": "string",
+          "description": "Entry gate number or station",
+          "maxLength": 50
+        },
+        "result": {
+          "type": "string",
+          "enum": ["VALID_ENTRY", "ALREADY_USED", "WRONG_GHAT", "INVALID_CODE"],
+          "description": "Scan verification outcome"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Scan timestamp",
+          "maxLength": 50
+        }
+      },
+      "required": ["scanId", "passId", "verificationCode", "volunteerUid", "result", "timestamp"]
+    },
+    "EmergencyIncident": {
+      "title": "EmergencyIncident",
+      "description": "Emergency SOS or field distress dispatch ticket synced between pilgrims and authorities",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Incident ticket ID",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 64
+        },
+        "reporterUid": {
+          "type": "string",
+          "description": "Authenticated UID of reporting pilgrim or officer",
+          "maxLength": 128
+        },
+        "ghatId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "ghatName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "type": {
+          "type": "string",
+          "enum": ["medical", "stampede_risk", "missing_child", "river_rescue", "route_block"],
+          "description": "Incident category"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["critical", "high", "medium", "low"]
+        },
+        "callerName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "callerPhone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "locationDesc": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["reported", "dispatched", "en_route", "on_scene", "resolved"]
+        },
+        "assignedUnit": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 50
+        }
+      },
+      "required": ["id", "reporterUid", "ghatId", "ghatName", "type", "priority", "status", "timestamp"]
+    },
+    "LostAndFoundReport": {
+      "title": "LostAndFoundReport",
+      "description": "Missing family member or lost item record reported by authenticated pilgrims and managed by command authorities",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "reporterUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "category": {
+          "type": "string",
+          "enum": ["family_member", "missing_item"]
+        },
+        "itemType": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "lastSeenGhat": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "contactName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "contactPhone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "status": {
+          "type": "string",
+          "enum": ["searching", "sighted", "recovered", "reunited"]
+        },
+        "photoDataUrl": {
+          "type": "string",
+          "maxLength": 500000
+        },
+        "reportedAt": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "updatedByVolunteer": {
+          "type": "string",
+          "maxLength": 100
+        }
+      },
+      "required": ["id", "reporterUid", "category", "title", "status", "reportedAt", "contactPhone"]
+    },
+    "PilgrimRitualSyncDoc": {
+      "title": "PilgrimRitualSyncDoc",
+      "description": "Cloud-synced daily ritual progress, daily goal counts, and sanitized journal entries for a pilgrim user",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this ritual log",
+          "maxLength": 128
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Calendar date key in YYYY-MM-DD format",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "pilgrimName": {
+          "type": "string",
+          "description": "Active Sankalpa pilgrim display name",
+          "maxLength": 120
+        },
+        "ghatName": {
+          "type": "string",
+          "description": "Active Sankalpa Ghat name",
+          "maxLength": 120
+        },
+        "completedCount": {
+          "type": "number",
+          "description": "Number of completed daily rituals on this date"
+        },
+        "journalCount": {
+          "type": "number",
+          "description": "Number of journal entries recorded on this date"
+        },
+        "streakDays": {
+          "type": "number",
+          "description": "Tracked consecutive devotional days"
+        },
+        "circumambulationsDone": {
+          "type": "number",
+          "description": "Completed circumambulation (Parikrama) rounds on this date"
+        },
+        "meditationMinutesDone": {
+          "type": "number",
+          "description": "Completed meditation (Dhyana) minutes on this date"
+        },
+        "completedRitualIds": {
+          "type": "array",
+          "description": "List of completed ritual identifiers"
+        },
+        "journalEntries": {
+          "type": "object",
+          "description": "Sanitized map of ritual journal reflections (text, mood, ghatName, media flags; excludes heavy binary dataUrls)"
+        },
+        "payloadHash": {
+          "type": "string",
+          "description": "Deterministic checksum of synced local ritual and journal state",
+          "maxLength": 64
+        },
+        "clientUpdatedAt": {
+          "type": "string",
+          "description": "Client ISO timestamp of last local modification",
+          "maxLength": 50
+        }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "pilgrimName",
+        "ghatName",
+        "completedCount",
+        "journalCount",
+        "streakDays",
+        "circumambulationsDone",
+        "meditationMinutesDone",
+        "completedRitualIds",
+        "journalEntries",
+        "payloadHash",
+        "clientUpdatedAt"
+      ]
+    },
+    "GhatTelemetryOverride": {
+      "title": "GhatTelemetryOverride",
+      "description": "Authority-controlled gate status, barrage river safety flag, and live resource counts per Ghat",
+      "type": "object",
+      "properties": {
+        "ghatId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 64
+        },
+        "gateState": {
+          "type": "string",
+          "enum": ["open", "pulsed_entry", "closed_full", "vip_hold"]
+        },
+        "bathingSuspended": {
+          "type": "boolean"
+        },
+        "riverFlowCumecs": {
+          "type": "number"
+        },
+        "sdrfBoatsDeployed": {
+          "type": "number"
+        },
+        "volunteersOnDuty": {
+          "type": "number"
+        },
+        "amenitiesStatus": {
+          "type": "object",
+          "description": "Live status of ladies changing rooms, sanitation, drinking water/ORS, Annadanam food, and wheelchairs"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 50
+        }
+      },
+      "required": ["ghatId", "gateState", "bathingSuspended", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/authority_invites/{email}": {
+      "schema": {
+        "$ref": "#/entities/AuthorityOfficer"
+      },
+      "description": "Role-based access roster keyed by authorized official email address, managed strictly by the Chief Authority Admin"
+    },
+    "/passes/{passId}": {
+      "schema": {
+        "$ref": "#/entities/HolyDipPass"
+      },
+      "description": "Stores digital holy dip booking passes and their scan validation status"
+    },
+    "/scans/{scanId}": {
+      "schema": {
+        "$ref": "#/entities/VolunteerScan"
+      },
+      "description": "Logs authorized volunteer entry verification scans at ghat turnstiles"
+    },
+    "/incidents/{incidentId}": {
+      "schema": {
+        "$ref": "#/entities/EmergencyIncident"
+      },
+      "description": "Emergency SOS incidents accessible only to the reporting pilgrim and verified command authorities"
+    },
+    "/lost_and_found/{reportId}": {
+      "schema": {
+        "$ref": "#/entities/LostAndFoundReport"
+      },
+      "description": "Missing family and lost item records protected by owner and authority access control"
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserAccountProfile"
+      },
+      "description": "Private per-user authenticated account profile for Customer and Developer portals"
+    },
+    "/users/{userId}/ritual_logs/{dateKey}": {
+      "schema": {
+        "$ref": "#/entities/PilgrimRitualSyncDoc"
+      },
+      "description": "Private per-pilgrim cloud archive of daily ritual completions, goals, and sanitized journal entries"
+    },
+    "/ghat_telemetry/{ghatId}": {
+      "schema": {
+        "$ref": "#/entities/GhatTelemetryOverride"
+      },
+      "description": "Authority-managed live Ghat gate status, river safety flags, and deployment telemetry"
+    }
+  }
+}
